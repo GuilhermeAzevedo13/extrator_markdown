@@ -5,8 +5,8 @@ Utiliza PyMuPDF para indexação de páginas e Docling para conversão com IA.
 Otimizado para execução em CPU e GPU, compatível com Windows 11 e Linux.
 
 Estrutura de pastas:
-- Entrada: 'entrada/' (ou arquivo informado na linha de comando)
-- Saída: 'saida/<nome_do_pdf>/<nome_do_pdf>_paginas_X_a_Y.md'
+- Entrada: 'entrada/' (ou arquivo/pasta informado na linha de comando)
+- Saída: 'saida/[subpasta/]<nome_do_pdf>/<nome_do_pdf>_paginas_X_a_Y.md'
 """
 
 import os
@@ -97,13 +97,59 @@ def criar_conversor(forcar_cpu: bool = False, forcar_gpu: bool = False, num_thre
         return DocumentConverter()
 
 
-def processar_pdf(pdf_path: str, converter, tamanho_lote: int):
+def calcular_pasta_saida(pdf_path: str, pasta_entrada: str = "entrada", pasta_saida_raiz: str = "saida", pasta_origem: str | None = None) -> str:
+    """
+    Calcula o diretório de saída preservando subpastas relativas à pasta de entrada
+    (ex: entrada/busca_anterioridade/doc.pdf -> saida/busca_anterioridade/doc/).
+    """
+    abs_pdf = os.path.abspath(pdf_path)
+    abs_entrada = os.path.abspath(pasta_entrada)
+    nome_base = os.path.splitext(os.path.basename(abs_pdf))[0]
+
+    try:
+        dentro_de_entrada = os.path.commonpath([abs_pdf, abs_entrada]) == abs_entrada
+    except ValueError:
+        dentro_de_entrada = False
+
+    if dentro_de_entrada:
+        rel_dir = os.path.relpath(os.path.dirname(abs_pdf), abs_entrada)
+        if rel_dir in ("", "."):
+            return os.path.join(pasta_saida_raiz, nome_base)
+        return os.path.join(pasta_saida_raiz, rel_dir, nome_base)
+
+    if pasta_origem:
+        abs_origem = os.path.abspath(pasta_origem)
+        nome_origem = os.path.basename(abs_origem)
+        rel_dir = os.path.relpath(os.path.dirname(abs_pdf), abs_origem)
+        if rel_dir in ("", "."):
+            return os.path.join(pasta_saida_raiz, nome_origem, nome_base)
+        return os.path.join(pasta_saida_raiz, nome_origem, rel_dir, nome_base)
+
+    return os.path.join(pasta_saida_raiz, nome_base)
+
+
+def listar_pdfs_em_pasta(pasta: str) -> list[str]:
+    """
+    Lista todos os arquivos PDF dentro de uma pasta (incluindo subpastas) em ordem alfabética.
+    """
+    pdfs = []
+    for raiz, dirs, arquivos in os.walk(pasta):
+        dirs.sort()
+        for f in sorted(arquivos):
+            if f.lower().endswith(".pdf"):
+                caminho = os.path.join(raiz, f)
+                if os.path.isfile(caminho):
+                    pdfs.append(caminho)
+    return pdfs
+
+
+def processar_pdf(pdf_path: str, converter, tamanho_lote: int, pasta_entrada: str = "entrada", pasta_origem: str | None = None):
     """
     Processa um único arquivo PDF em lotes, salvando os resultados em:
-    saida/<nome_do_pdf>/<nome_do_pdf>_paginas_X_a_Y.md
+    saida/[subpasta/]<nome_do_pdf>/<nome_do_pdf>_paginas_X_a_Y.md
     """
     nome_base = os.path.splitext(os.path.basename(pdf_path))[0]
-    pasta_saida = os.path.join("saida", nome_base)
+    pasta_saida = calcular_pasta_saida(pdf_path, pasta_entrada=pasta_entrada, pasta_origem=pasta_origem)
     os.makedirs(pasta_saida, exist_ok=True)
 
     print("\n" + "=" * 60)
@@ -179,7 +225,7 @@ def main():
         "pdf",
         nargs="?",
         default=None,
-        help="Caminho do PDF a ser processado (opcional se houver PDF em 'entrada/')"
+        help="Caminho do PDF ou pasta a ser processada (opcional se houver PDF em 'entrada/')"
     )
     parser.add_argument(
         "--todos",
@@ -228,6 +274,7 @@ def main():
     # Identificação da lista de arquivos a processar
     arquivos_para_processar = []
     pasta_entrada = "entrada"
+    pasta_origem = None
 
     if args.todos:
         # Modo: Processar todos os PDFs de entrada/
@@ -243,7 +290,7 @@ def main():
         print(f"\n[i] Modo em lote ativado: {len(arquivos_para_processar)} arquivo(s) encontrado(s) na pasta '{pasta_entrada}/'.")
 
     elif args.pdf:
-        # Modo: Arquivo específico informado pelo usuário
+        # Modo: Arquivo ou pasta específica informada pelo usuário
         caminho_direto = args.pdf
         caminho_em_entrada = os.path.join(pasta_entrada, args.pdf)
 
@@ -251,9 +298,23 @@ def main():
             arquivos_para_processar = [caminho_direto]
         elif os.path.isfile(caminho_em_entrada):
             arquivos_para_processar = [caminho_em_entrada]
+        elif os.path.isdir(caminho_direto):
+            pasta_origem = caminho_direto
+            arquivos_para_processar = listar_pdfs_em_pasta(caminho_direto)
+            if not arquivos_para_processar:
+                print(f"\n[!] Erro: Nenhum arquivo PDF foi encontrado na pasta '{caminho_direto}'.\n")
+                sys.exit(1)
+            print(f"\n[i] Pasta informada: {len(arquivos_para_processar)} arquivo(s) PDF encontrado(s) em '{caminho_direto}'.")
+        elif os.path.isdir(caminho_em_entrada):
+            pasta_origem = caminho_em_entrada
+            arquivos_para_processar = listar_pdfs_em_pasta(caminho_em_entrada)
+            if not arquivos_para_processar:
+                print(f"\n[!] Erro: Nenhum arquivo PDF foi encontrado na pasta '{caminho_em_entrada}'.\n")
+                sys.exit(1)
+            print(f"\n[i] Pasta informada: {len(arquivos_para_processar)} arquivo(s) PDF encontrado(s) em '{caminho_em_entrada}'.")
         else:
-            print(f"\n[!] Erro: O arquivo '{args.pdf}' não foi encontrado no diretório nem na pasta '{pasta_entrada}/'.")
-            print("    Verifique o nome do arquivo e tente novamente.\n")
+            print(f"\n[!] Erro: O arquivo ou pasta '{args.pdf}' não foi encontrado no diretório nem na pasta '{pasta_entrada}/'.")
+            print("    Verifique o caminho e tente novamente.\n")
             sys.exit(1)
 
     else:
@@ -293,7 +354,7 @@ def main():
 
     for idx, pdf_file in enumerate(arquivos_para_processar, 1):
         print(f"\n>>> Processando documento [{idx}/{len(arquivos_para_processar)}]: {os.path.basename(pdf_file)}")
-        processar_pdf(pdf_file, converter, tamanho_lote)
+        processar_pdf(pdf_file, converter, tamanho_lote, pasta_entrada=pasta_entrada, pasta_origem=pasta_origem)
 
     tempo_total_geral = time.time() - tempo_inicio_geral
     print("\n" + "=" * 60)

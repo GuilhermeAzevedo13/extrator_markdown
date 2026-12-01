@@ -31,9 +31,10 @@ Para quem quer rapidez, o fluxo deste projeto se resume a:
 - [💻 Todas as Formas de Usar](#-todas-as-formas-de-usar)
   - [1. Processar automaticamente o PDF que está na entrada](#1-o-jeito-mais-fácil-1-único-pdf-na-pasta-entrada)
   - [2. Processar VÁRIOS PDFs em fila de uma só vez (`--todos`)](#2-processar-vários-pdfs-em-fila-de-uma-vez-só---todos)
-  - [3. Processar um PDF específico pelo nome](#3-processar-um-arquivo-específico)
-  - [4. Economizar memória RAM em livros muito grandes (`--lote 50`)](#4-economizar-memória-ram-em-computadores-mais-modestos---lote-50)
-  - [5. Limitar o uso do processador (`--threads 4`)](#5-controlar-o-uso-do-processador---threads)
+  - [3. Processar uma pasta ou subpasta específica](#3-processar-uma-pasta-ou-subpasta-específica)
+  - [4. Processar um PDF específico pelo nome](#4-processar-um-arquivo-específico)
+  - [5. Economizar memória RAM em livros muito grandes (`--lote 50`)](#5-economizar-memória-ram-em-computadores-mais-modestos---lote-50)
+  - [6. Limitar o uso do processador (`--threads 4`)](#6-controlar-o-uso-do-processador---threads)
 - [Tabela de Parâmetros e Opções](#-tabela-de-parâmetros-e-opções)
 - [O que é um arquivo Markdown (.md) e como usar?](#-o-que-é-um-arquivo-markdown-md-e-como-usar)
 - [🛠️ Dúvidas e Problemas Frequentes (FAQ)](#️-dúvidas-e-problemas-frequentes-faq)
@@ -265,7 +266,30 @@ Nenhum arquivo se mistura ou substitui o outro!
 
 ---
 
-### 3. Processar um arquivo específico
+### 3. Processar uma pasta ou subpasta específica
+Se você organizou seus PDFs em uma subpasta dentro de `entrada/` (por exemplo, `entrada/busca_anterioridade/`) e quer extrair **apenas os arquivos dessa pasta**, basta passar o caminho dela (ou só o nome da subpasta):
+
+```bash
+python extrator_lotes.py entrada/busca_anterioridade
+```
+*(Ou simplesmente `python extrator_lotes.py busca_anterioridade`. Se o nome da pasta tiver espaços, coloque entre aspas duplas `" "`.)*
+
+**Como fica a organização na pasta `saida/`?**  
+O script processa os PDFs daquela pasta um por um (incluindo eventuais subpastas internas) e **espelha a mesma pasta na saída**, separando cada PDF em sua própria subpasta:
+```text
+saida/
+└── busca_anterioridade/
+    ├── Artigo_1/
+    │   └── Artigo_1_paginas_1_a_24.md
+    └── Artigo_2/
+        ├── Artigo_2_paginas_1_a_100.md
+        └── Artigo_2_paginas_101_a_115.md
+```
+*(Também é possível passar uma pasta fora de `entrada/`; nesse caso, a estrutura é criada em `saida/<nome_da_pasta>/<nome_do_pdf>/`.)*
+
+---
+
+### 4. Processar um arquivo específico
 Você pode apontar diretamente para qualquer arquivo informando o caminho:
 
 ```bash
@@ -275,7 +299,7 @@ python extrator_lotes.py "entrada/meu_livro.pdf"
 
 ---
 
-### 4. Economizar memória RAM em computadores mais modestos (`--lote 50`)
+### 5. Economizar memória RAM em computadores mais modestos (`--lote 50`)
 Em computadores com 8 GB de RAM ou ao processar livros com centenas de ilustrações e tabelas pesadas, reduza o tamanho do lote de 100 para **50** ou **25** páginas:
 
 ```bash
@@ -284,7 +308,7 @@ python extrator_lotes.py "entrada/meu_livro.pdf" --lote 50
 
 ---
 
-### 5. Controlar o uso do processador (`--threads`)
+### 6. Controlar o uso do processador (`--threads`)
 Se você quiser deixar a extração rodando em segundo plano enquanto assiste vídeos, navega ou trabalha sem o computador engasgar, limite a quantidade de núcleos de CPU:
 
 ```bash
@@ -300,7 +324,7 @@ Você pode combinar as opções conforme a sua necessidade:
 
 | Parâmetro / Flag | Para que serve? | Exemplo de Uso |
 | :--- | :--- | :--- |
-| `pdf` | Nome ou caminho do PDF que você quer extrair | `python extrator_lotes.py "entrada/livro.pdf"` |
+| `pdf` | Caminho do PDF ou **pasta/subpasta** que você quer extrair | `python extrator_lotes.py "entrada/livro.pdf"` ou `python extrator_lotes.py entrada/minha_pasta` |
 | `-a`, `--todos` | Converte **todos** os PDFs da pasta `entrada/` em fila | `python extrator_lotes.py --todos` |
 | `-l`, `--lote <N>` | Altera a quantidade de páginas por arquivo (padrão: 100) | `python extrator_lotes.py --lote 50` |
 | `--gpu` | Prioriza e valida a execução acelerada por GPU (CUDA) | `python extrator_lotes.py --gpu` |
