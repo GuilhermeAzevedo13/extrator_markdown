@@ -47,6 +47,14 @@ wheels/
 !**/README.md
 
 # ===============================
+# Pastas de Entrada e Saída (mantendo apenas .gitkeep)
+# ===============================
+entrada/*
+!entrada/.gitkeep
+saida/*
+!saida/.gitkeep
+
+# ===============================
 # Caches de Modelos de IA
 # ===============================
 .cache/
